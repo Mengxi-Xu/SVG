@@ -1,3 +1,4 @@
+import { DefaultCommands } from '../host/DefaultCommands.js';
 import { Editor } from '../application/Editor.js';
 import { CommandRegistry } from './CommandRegistry.js';
 import { Tokenizer } from './Tokenizer.js';
@@ -7,7 +8,7 @@ export class CliSession {
   private readonly registry: CommandRegistry;
   private failed = false;
 
-  constructor(editor: Editor) { this.registry = new CommandRegistry(editor); }
+  constructor(editor: Editor, registry?: CommandRegistry) { this.registry = registry ?? DefaultCommands.create(editor); }
   get hadErrors(): boolean { return this.failed; }
 
   run(line: string): string {

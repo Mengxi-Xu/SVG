@@ -1,3 +1,5 @@
+import { DefaultCommands } from '../host/DefaultCommands.js';
+import { StatsCommand } from '../plugins/stats/StatsCommand.js';
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { Editor } from '../application/Editor.js';
@@ -6,12 +8,17 @@ import { CliSession } from './CliSession.js';
 
 export class Main {
   static async run(): Promise<void> {
-    if (process.argv.length > 3) throw new Error('usage: npm run cli -- [commands.txt]');
-    const file = process.argv[2];
+    const args = process.argv.slice(2);
+    const stats = args[0] === '--stats';
+    if (stats) args.shift();
+    if (args.length > 1) throw new Error('usage: npm run cli -- [--stats] [commands.txt]');
+    const file = args[0];
     const input = file ? createReadStream(file, { encoding: 'utf8' }) : process.stdin;
     const interactive = !file && Boolean(process.stdin.isTTY && process.stdout.isTTY);
     const lines = createInterface({ input, output: process.stdout, terminal: interactive, crlfDelay: Infinity });
-    const session = new CliSession(new Editor(new FileDocumentStore()));
+    const editor = new Editor(new FileDocumentStore());
+    const registry = DefaultCommands.create(editor, stats ? [new StatsCommand()] : []);
+    const session = new CliSession(editor, registry);
     console.log("svg-editor 0.1 — type 'help' for commands");
     if (interactive) { lines.setPrompt('svg> '); lines.prompt(); }
     try {

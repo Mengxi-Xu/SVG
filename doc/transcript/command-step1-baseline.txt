@@ -1,0 +1,25 @@
+help
+tree
+init 400 300
+create g flow
+create rect r 10 20 100 50 red in flow
+create circle c 120 100 20
+create ellipse e 50 50 10 20
+create line l 0 0 10 10
+create text t 1 2 "hello world"
+tree
+show r
+move flow 10 20
+scale c 2
+set t text "updated"
+undo
+redo
+group pair e l
+front c
+back pair
+addto flow pair
+ungroup pair
+delete c
+tree
+stats
+help

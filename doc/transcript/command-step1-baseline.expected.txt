@@ -1,0 +1,98 @@
+svg-editor 0.1 — type 'help' for commands
+init [w] [h]
+read <file.svg>
+save [file.svg]
+canvas [w] [h]
+create <type> <id> [params...] [in <containerId>]
+delete <id>
+move <id> <dx> <dy>
+scale <id> <factor>
+set <id> <attr> <value>
+group <newGid> <id1> <id2>...
+ungroup <gid>
+addto <gid> <id>
+front <id>
+back <id>
+tree [id]
+show <id>
+undo
+redo
+help
+
+create rect <id> <x> <y> <w> <h> [fill]
+create circle <id> <cx> <cy> <r> [fill]
+create ellipse <id> <cx> <cy> <rx> <ry> [fill]
+create line <id> <x1> <y1> <x2> <y2> [stroke]
+create text <id> <x> <y> "content"
+create g <id>
+All create commands accept an optional trailing in <containerId>.
+Lines beginning with # are comments. Use double quotes for spaces.
+save without a path uses the file last read. End input to exit.
+error: no document. use 'init' or 'read' first
+canvas 400x300 created
+g#flow created
+rect#r created in g#flow
+circle#c created
+ellipse#e created
+line#l created
+text#t created
+svg (400x300)
+├── g#flow
+│   └── rect#r x=10 y=20 w=100 h=50 fill=red
+├── circle#c cx=120 cy=100 r=20
+├── ellipse#e cx=50 cy=50 rx=10 ry=20
+├── line#l (0,0) -> (10,10)
+└── text#t (1,2) "hello world"
+rect#r  parent=g#flow
+  fill=red
+  x=10
+  y=20
+  width=100
+  height=50
+g#flow moved by (10,20)
+circle#c scaled by 2
+text#t updated: text="updated"
+undone: text#t updated: text="updated"
+redone: text#t updated: text="updated"
+g#pair created with 2 children
+circle#c moved to front
+g#pair moved to back
+g#pair moved into g#flow
+g#pair ungrouped
+circle#c deleted
+svg (400x300)
+├── g#flow
+│   ├── rect#r x=20 y=40 w=100 h=50 fill=red
+│   ├── ellipse#e cx=50 cy=50 rx=10 ry=20
+│   └── line#l (0,0) -> (10,10)
+└── text#t (1,2) "updated"
+error: unknown command: stats
+init [w] [h]
+read <file.svg>
+save [file.svg]
+canvas [w] [h]
+create <type> <id> [params...] [in <containerId>]
+delete <id>
+move <id> <dx> <dy>
+scale <id> <factor>
+set <id> <attr> <value>
+group <newGid> <id1> <id2>...
+ungroup <gid>
+addto <gid> <id>
+front <id>
+back <id>
+tree [id]
+show <id>
+undo
+redo
+help
+
+create rect <id> <x> <y> <w> <h> [fill]
+create circle <id> <cx> <cy> <r> [fill]
+create ellipse <id> <cx> <cy> <rx> <ry> [fill]
+create line <id> <x1> <y1> <x2> <y2> [stroke]
+create text <id> <x> <y> "content"
+create g <id>
+All create commands accept an optional trailing in <containerId>.
+Lines beginning with # are comments. Use double quotes for spaces.
+save without a path uses the file last read. End input to exit.
