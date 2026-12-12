@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "cli": "npm run build --silent && node dist/cli/Main.js",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/copy-plugin-manifests.mjs",
     "test": "npm run build && node --test",
     "check": "npm test"
   },

@@ -11,5 +11,6 @@
       "text",
       "g"
     ]
-  }
+  },
+  "main": "./BuiltinShapes.js"
 }

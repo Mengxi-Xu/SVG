@@ -7,6 +7,8 @@ export class CommandRegistry {
   private readonly commands = new Map<string, Command>();
   constructor(private readonly editor: Editor) {}
 
+  entries(): readonly Command[] { return [...this.commands.values()]; }
+
   register(command: Command): void {
     if (!command || typeof command.name !== 'string' || !/^[a-z][a-z0-9-]*$/.test(command.name)
       || typeof command.syntax !== 'string' || !command.syntax.trim()

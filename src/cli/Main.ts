@@ -1,7 +1,9 @@
 import { DefaultShapes } from '../host/DefaultShapes.js';
 import { SvgCodec } from '../infrastructure/SvgCodec.js';
 import { DefaultCommands } from '../host/DefaultCommands.js';
-import { StatsCommand } from '../plugins/stats/StatsCommand.js';
+import statsPlugin from '../plugins/stats/StatsPlugin.js';
+import dirPlugin from '../plugins/dir/DirPlugin.js';
+import { PluginLoader } from '../host/PluginLoader.js';
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { Editor } from '../application/Editor.js';
@@ -11,16 +13,28 @@ import { CliSession } from './CliSession.js';
 export class Main {
   static async run(): Promise<void> {
     const args = process.argv.slice(2);
-    const stats = args[0] === '--stats';
-    if (stats) args.shift();
-    if (args.length > 1) throw new Error('usage: npm run cli -- [--stats] [commands.txt]');
-    const file = args[0];
+    let stats=false, dir=false, config:string|undefined;
+    while(args[0]?.startsWith('--')) {
+      const option=args.shift();
+      if(option==='--stats')stats=true;
+      else if(option==='--dir')dir=true;
+      else if(option==='--config' && args[0])config=args.shift();
+      else throw new Error('invalid CLI option');
+    }
+    if(args.length>1 || (config && (stats||dir))) throw new Error('usage: [--stats] [--dir] | --config <file> [commands.txt]');
+    const file=args[0];
     const input = file ? createReadStream(file, { encoding: 'utf8' }) : process.stdin;
     const interactive = !file && Boolean(process.stdin.isTTY && process.stdout.isTTY);
     const lines = createInterface({ input, output: process.stdout, terminal: interactive, crlfDelay: Infinity });
     const factory = DefaultShapes.create();
     const editor = new Editor(new FileDocumentStore(new SvgCodec(factory)));
-    const registry = DefaultCommands.create(editor, stats ? [new StatsCommand()] : [], factory);
+    const registry = DefaultCommands.create(editor, [], factory);
+    const loader=new PluginLoader(editor,registry,factory,message=>console.log(message));
+    if(config) await loader.config(config);
+    else {
+      if(stats) await loader.activate(statsPlugin,{name:'@svgframe/plugin-stats',contributes:{commands:['stats']}});
+      if(dir) await loader.activate(dirPlugin,{name:'@svgframe/plugin-dir',contributes:{commands:['dir']}});
+    }
     const session = new CliSession(editor, registry);
     console.log("svg-editor 0.1 — type 'help' for commands");
     if (interactive) { lines.setPrompt('svg> '); lines.prompt(); }

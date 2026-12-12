@@ -4,6 +4,8 @@ import { ShapeProvider } from './ShapeProvider.js';
 export class ShapeFactory {
   private readonly providers = new Map<string, ShapeProvider>();
 
+  entries(): readonly ShapeProvider[] { return [...this.providers.values()]; }
+
   register(provider: ShapeProvider): void {
     if (!provider || typeof provider.type !== 'string' || !/^[a-z][a-z0-9-]*$/.test(provider.type)
       || typeof provider.syntax !== 'string' || !provider.syntax.trim()

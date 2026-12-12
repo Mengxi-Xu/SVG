@@ -6,5 +6,6 @@
     "commands": [
       "stats"
     ]
-  }
+  },
+  "main": "./StatsPlugin.js"
 }
