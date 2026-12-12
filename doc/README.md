@@ -147,3 +147,5 @@ CLI 和读写测试覆盖全部命令分发、带空格参数、错误后继续�
 ## Phase 2 增量记录
 
 [第一次提交：Command 扩展点与 stats](phase2-command-step1.md)，包含当前扩展点清单、分工边界、ADR、运行方式和验证证据。上文为 Phase 1 基线架构记录；本次依赖图见增量记录。
+
+[第二次提交：ShapeProvider 与六种内置图形](phase2-shape-step2.md)，包括扩展点清单、依赖注入变化、读回 ADR 和验证结果。

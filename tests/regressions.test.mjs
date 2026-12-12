@@ -1,3 +1,4 @@
+import { DefaultShapes } from '../dist/host/DefaultShapes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -15,7 +16,7 @@ import { MoveCommand } from '../dist/commands/MoveCommand.js';
 import { ScaleCommand } from '../dist/commands/ScaleCommand.js';
 import { UngroupCommand } from '../dist/commands/UngroupCommand.js';
 
-const codec = new SvgCodec();
+const codec = new SvgCodec(DefaultShapes.create());
 const wrap = body => `<svg width="400" height="200">${body}</svg>`;
 
 function worldPoint(canvas, id) {
@@ -143,7 +144,7 @@ test('ungroup missing id uses the general no-such-shape error', () => {
 test('the complete typical session preserves state and expected error messages', t => {
   const dir = mkdtempSync(path.join(tmpdir(), 'svg-transcript-'));
   t.after(() => rmSync(dir, { recursive:true, force:true }));
-  const s = new CliSession(new Editor(new FileDocumentStore()));
+  const s = new CliSession(new Editor(new FileDocumentStore(new SvgCodec(DefaultShapes.create()))));
   for (const line of ['init 800 600', 'create rect bg 0 0 800 600 #ffffff',
     'create text title 20 40 "My Diagram"', 'create circle c1 100 100 20 red',
     'create rect box 200 80 60 60 #3366ff', 'group markers c1 box', 'move c1 30 0']) {

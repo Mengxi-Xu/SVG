@@ -1,3 +1,4 @@
+import { DefaultShapes } from '../dist/host/DefaultShapes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -94,7 +95,7 @@ test('real process replays the flowchart script and saves a readable eight-eleme
   assert.equal(result.status, 0, result.stderr + result.stdout);
   assert.match(result.stdout, /svg-editor 0.1/);
   assert.match(result.stdout, /saved to flowchart.svg \(8 elements\)/);
-  const decoded = new SvgCodec().decode(readFileSync(path.join(directory, 'flowchart.svg'), 'utf8'));
+  const decoded = new SvgCodec(DefaultShapes.create()).decode(readFileSync(path.join(directory, 'flowchart.svg'), 'utf8'));
   assert.equal(decoded.document.shapes().length, 8);
   assert.equal(decoded.document.find('process-label').text, '处理数据 v2');
   assert.equal(decoded.document.find('process').attributes().y, '100');

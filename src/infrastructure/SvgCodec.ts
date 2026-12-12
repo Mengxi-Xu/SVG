@@ -1,13 +1,12 @@
 import { SaxesParser } from 'saxes';
 import { Canvas } from '../model/Canvas.js';
-import { Group } from '../model/Group.js';
 import { Numbers } from '../model/Numbers.js';
 import { Shape } from '../model/Shape.js';
 import { ShapeFactory } from '../model/ShapeFactory.js';
 import { XmlElement } from './XmlElement.js';
 
 export class SvgCodec {
-  private readonly factory = new ShapeFactory();
+  constructor(private readonly factory = new ShapeFactory()) {}
 
   decode(source: string): { document: Canvas; warnings: readonly string[] } {
     const root = this.parse(source);
@@ -85,14 +84,8 @@ export class SvgCodec {
       id = `${element.tag}${ordinal}`; used.add(id);
       warnings.push(`warning: assigned id ${id} to unnamed <${element.tag}>`);
     }
-    const shape = this.factory.restore(element.tag, id, element.attributes(), element.text);
-    if (element.children().length && !(shape instanceof Group)) {
-      throw new Error(`invalid SVG: <${element.tag}> cannot contain shapes`);
-    }
-    if (shape instanceof Group) {
-      for (const child of element.children()) shape.add(this.restore(child, used, warnings));
-    }
-    return shape;
+    const children = element.children().map(child => this.restore(child, used, warnings));
+    return this.factory.restore(element.tag, id, element.attributes(), element.text, children);
   }
 
   private serialize(shape: Shape, indent: string): string {

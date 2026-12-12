@@ -5,7 +5,7 @@ import { Canvas } from '../model/Canvas.js';
 import { SvgCodec } from './SvgCodec.js';
 
 export class FileDocumentStore extends DocumentStore {
-  private readonly codec = new SvgCodec();
+  constructor(private readonly codec = new SvgCodec()) { super(); }
 
   override read(file: string): { document: Canvas; warnings: readonly string[] } {
     let source: string;

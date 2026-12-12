@@ -1,67 +1,45 @@
-import { Circle } from './Circle.js';
-import { Ellipse } from './Ellipse.js';
-import { Group } from './Group.js';
-import { Line } from './Line.js';
-import { Numbers } from './Numbers.js';
-import { Rect } from './Rect.js';
 import { Shape } from './Shape.js';
-import { Text } from './Text.js';
+import { ShapeProvider } from './ShapeProvider.js';
 
 export class ShapeFactory {
-  // The only shape-name dispatch table. External registration is a future change.
-  private readonly constructors = new Map<string, (id: string, args?: readonly string[]) => Shape>([
-    ['rect', (id, args = ['0', '0', '0', '0']) => {
-      this.arity(args, 4, 5);
-      return this.paint(new Rect(id, this.number(args, 0), this.number(args, 1),
-        this.number(args, 2), this.number(args, 3)), 'fill', args[4]);
-    }],
-    ['circle', (id, args = ['0', '0', '0']) => {
-      this.arity(args, 3, 4);
-      return this.paint(new Circle(id, this.number(args, 0), this.number(args, 1),
-        this.number(args, 2)), 'fill', args[3]);
-    }],
-    ['ellipse', (id, args = ['0', '0', '0', '0']) => {
-      this.arity(args, 4, 5);
-      return this.paint(new Ellipse(id, this.number(args, 0), this.number(args, 1),
-        this.number(args, 2), this.number(args, 3)), 'fill', args[4]);
-    }],
-    ['line', (id, args = ['0', '0', '0', '0']) => {
-      this.arity(args, 4, 5);
-      return this.paint(new Line(id, this.number(args, 0), this.number(args, 1),
-        this.number(args, 2), this.number(args, 3)), 'stroke', args[4]);
-    }],
-    ['text', (id, args = ['0', '0', '']) => {
-      this.arity(args, 3, 3);
-      return new Text(id, this.number(args, 0), this.number(args, 1), args[2]!);
-    }],
-    ['g', (id, args = []) => { this.arity(args, 0, 0); return new Group(id); }],
-  ]);
+  private readonly providers = new Map<string, ShapeProvider>();
+
+  register(provider: ShapeProvider): void {
+    if (!provider || typeof provider.type !== 'string' || !/^[a-z][a-z0-9-]*$/.test(provider.type)
+      || typeof provider.syntax !== 'string' || !provider.syntax.trim()
+      || !Number.isFinite(provider.readPriority) || typeof provider.matches !== 'function'
+      || typeof provider.create !== 'function' || typeof provider.restore !== 'function') {
+      throw new Error('invalid shape provider registration');
+    }
+    if (this.providers.has(provider.type)) throw new Error(`duplicate registration: shapes/${provider.type}`);
+    this.providers.set(provider.type, provider);
+  }
+
+  help(): string { return [...this.providers.values()].map(provider => provider.syntax).join('\n'); }
 
   create(type: string, id: string, args: readonly string[]): Shape {
-    const constructor = this.constructors.get(type);
-    if (!constructor) throw new Error(`unknown shape type: ${type} (is the plugin loaded?)`);
-    return constructor(id, args);
+    const provider = this.providers.get(type);
+    if (!provider) throw new Error(`unknown shape type: ${type} (is the plugin loaded?)`);
+    return this.validate(provider.create(id, [...args]), id);
   }
 
-  restore(type: string, id: string, attributes: Readonly<Record<string, string>>, text: string): Shape {
-    const constructor = this.constructors.get(type);
-    if (!constructor) throw new Error(`unknown shape type: ${type} (is the plugin loaded?)`);
-    const shape = constructor(id);
-    for (const [key, value] of Object.entries(attributes)) {
-      if (key !== 'id') shape.readAttribute(key, value);
+  restore(tag: string, id: string, attributes: Readonly<Record<string, string>>, text: string,
+    children: readonly Shape[] = []): Shape {
+    const input = Object.freeze({...attributes});
+    const matches = [...this.providers.values()].filter(provider => provider.matches(tag, input))
+      .sort((a, b) => b.readPriority - a.readPriority);
+    if (!matches.length) throw new Error(`unknown shape type: ${tag} (is the plugin loaded?)`);
+    if (matches[1]?.readPriority === matches[0]!.readPriority) throw new Error(`ambiguous shape providers: ${tag}`);
+    return this.validate(matches[0]!.restore(id, input, text, Object.freeze([...children])), id);
+  }
+
+  private validate(shape: Shape, id: string): Shape {
+    if (!(shape instanceof Shape) || shape.id !== id) throw new Error('invalid shape provider result');
+    const ids = new Set<string>();
+    for (const node of shape.descendants()) {
+      if (ids.has(node.id)) throw new Error(`id already exists: ${node.id}`);
+      ids.add(node.id);
     }
-    shape.readText(text);
-    return shape;
-  }
-
-  private arity(args: readonly string[], minimum: number, maximum: number): void {
-    if (args.length < minimum || args.length > maximum) throw new Error('invalid shape parameters');
-  }
-
-  private number(args: readonly string[], index: number): number { return Numbers.parse(args[index]!); }
-
-  private paint(shape: Shape, attribute: string, value: string | undefined): Shape {
-    if (value !== undefined) shape.set(attribute, value);
     return shape;
   }
 }

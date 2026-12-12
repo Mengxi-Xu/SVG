@@ -1,3 +1,4 @@
+import { DefaultShapes } from '../dist/host/DefaultShapes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Canvas } from '../dist/model/Canvas.js';
@@ -14,7 +15,7 @@ import { FrontCommand } from '../dist/commands/FrontCommand.js';
 import { BackCommand } from '../dist/commands/BackCommand.js';
 
 function editor() { const value = new Editor(); value.init(); return value; }
-function create(e, type, id, args = [], parent) { return e.execute(new CreateCommand(type, id, args, parent)); }
+function create(e, type, id, args = [], parent) { return e.execute(new CreateCommand(type, id, args, parent, DefaultShapes.create())); }
 function rect(e, id, parent) { return create(e, 'rect', id, ['10','20','30','40'], parent); }
 function ids(e, parent) {
   const canvas = e.snapshot();
@@ -189,7 +190,7 @@ test('front/back reorder only siblings and undo restores the exact order', () =>
 
 test('snapshots and constructor argument arrays cannot corrupt the live document or history', () => {
   const e = editor(); const args = ['1','2','3','4'];
-  const command = new CreateCommand('rect', 'r', args); args[0] = '999';
+  const command = new CreateCommand('rect', 'r', args, undefined, DefaultShapes.create()); args[0] = '999';
   e.execute(command); assert.equal(e.snapshot().find('r').attributes().x, '1');
   const snapshot = e.snapshot(); snapshot.find('r').move(100,100); snapshot.delete('r');
   assert.equal(e.snapshot().find('r').attributes().x, '1');

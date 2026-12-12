@@ -1,3 +1,4 @@
+import { ShapeFactory } from '../../model/ShapeFactory.js';
 import { Editor } from '../../application/Editor.js';
 import { DocumentView } from '../../application/DocumentView.js';
 import { CreateCommand } from '../../commands/CreateCommand.js';
@@ -17,15 +18,9 @@ import { CommandRegistry } from '../../cli/CommandRegistry.js';
 
 /** Default assembly of Phase 1 commands; the dispatcher never imports these implementations. */
 export class BuiltinCommands {
-  static register(registry: CommandRegistry, editor: Editor): void {
+  static register(registry: CommandRegistry, editor: Editor, factory: ShapeFactory): void {
     const view = new DocumentView();
-    const helpSuffix = '\n\n' + [
-      'create rect <id> <x> <y> <w> <h> [fill]',
-      'create circle <id> <cx> <cy> <r> [fill]',
-      'create ellipse <id> <cx> <cy> <rx> <ry> [fill]',
-      'create line <id> <x1> <y1> <x2> <y2> [stroke]',
-      'create text <id> <x> <y> "content"',
-      'create g <id>',
+    const helpSuffix = '\n\n' + factory.help() + '\n' + [
       'All create commands accept an optional trailing in <containerId>.',
       'Lines beginning with # are comments. Use double quotes for spaces.',
       'save without a path uses the file last read. End input to exit.',
@@ -53,7 +48,7 @@ export class BuiltinCommands {
       const parentClause = args.length >= 4 && args.keyword(args.length - 2, 'in');
       const end = parentClause ? args.length - 2 : args.length;
       return editor.execute(new CreateCommand(args.value(0), args.value(1), args.values(2, end),
-        parentClause ? args.value(args.length - 1) : undefined));
+        parentClause ? args.value(args.length - 1) : undefined, factory));
     });
     register('delete', 'delete <id>', args => editor.execute(new DeleteCommand(args.require(1).value(0))));
     register('move', 'move <id> <dx> <dy>', args => {

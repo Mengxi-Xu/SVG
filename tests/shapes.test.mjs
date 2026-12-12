@@ -1,9 +1,10 @@
+import { DefaultShapes } from '../dist/host/DefaultShapes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ShapeFactory } from '../dist/model/ShapeFactory.js';
 import { Text } from '../dist/model/Text.js';
 
-const factory = new ShapeFactory();
+const factory = DefaultShapes.create();
 
 test('factory creates exactly the six built-in shape types', () => {
   const fixtures = [

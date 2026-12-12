@@ -1,3 +1,4 @@
+import { DefaultShapes } from '../dist/host/DefaultShapes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync } from 'node:fs';
@@ -8,7 +9,7 @@ import { FileDocumentStore } from '../dist/infrastructure/FileDocumentStore.js';
 import { Editor } from '../dist/application/Editor.js';
 import { CliSession } from '../dist/cli/CliSession.js';
 
-const codec = new SvgCodec();
+const codec = new SvgCodec(DefaultShapes.create());
 const wrap = body => `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">${body}</svg>`;
 function directory(t) {
   const value = mkdtempSync(path.join(tmpdir(), 'svg-io-'));
@@ -71,7 +72,7 @@ test('read failure leaves the document, source path and redo branch unchanged', 
   const dir = directory(t); const original = path.join(dir, 'original.svg'); const broken = path.join(dir, 'broken.svg');
   writeFileSync(original, wrap('<rect id="r" x="1" width="2" height="3"/>'));
   writeFileSync(broken, '<svg><rect/><oops/></svg>');
-  const s = new CliSession(new Editor(new FileDocumentStore()));
+  const s = new CliSession(new Editor(new FileDocumentStore(new SvgCodec(DefaultShapes.create()))));
   assert.match(s.run(`read "${original}"`), /^read /);
   s.run('move r 5 0'); s.run('undo'); const before = s.run('tree');
   assert.match(s.run(`read "${broken}"`), /^error:/);
@@ -84,7 +85,7 @@ test('read failure leaves the document, source path and redo branch unchanged', 
 
 test('successful read/save block undo and redo until the next successful edit', t => {
   const dir = directory(t); const file = path.join(dir, 'saved.svg');
-  const s = new CliSession(new Editor(new FileDocumentStore()));
+  const s = new CliSession(new Editor(new FileDocumentStore(new SvgCodec(DefaultShapes.create()))));
   s.run('init'); s.run('create circle c 1 2 3');
   assert.match(s.run(`save "${file}"`), /\(1 elements\)/);
   assert.equal(s.run('undo'), 'error: undo not allowed after io command');
@@ -96,7 +97,7 @@ test('successful read/save block undo and redo until the next successful edit', 
 test('save without an argument uses the last read path even after an explicit save elsewhere', t => {
   const dir = directory(t); const source = path.join(dir, 'source.svg'); const other = path.join(dir, 'other.svg');
   writeFileSync(source, wrap('<circle id="c" cx="1"/>'));
-  const s = new CliSession(new Editor(new FileDocumentStore()));
+  const s = new CliSession(new Editor(new FileDocumentStore(new SvgCodec(DefaultShapes.create()))));
   s.run(`read "${source}"`); s.run(`save "${other}"`); s.run('move c 10 0');
   assert.match(s.run('save'), new RegExp('source\\.svg'));
   assert.equal(codec.decode(readFileSync(source, 'utf8')).document.find('c').attributes().cx, '11');
@@ -105,7 +106,7 @@ test('save without an argument uses the last read path even after an explicit sa
 });
 
 test('missing files and failed writes preserve redo and clean temporary files', t => {
-  const dir = directory(t); const s = new CliSession(new Editor(new FileDocumentStore()));
+  const dir = directory(t); const s = new CliSession(new Editor(new FileDocumentStore(new SvgCodec(DefaultShapes.create()))));
   s.run('init'); s.run('create rect r 1 2 3 4'); s.run('move r 5 0'); s.run('undo');
   const missing = path.join(dir, 'missing.svg');
   assert.equal(s.run(`read "${missing}"`), `error: cannot read file: ${missing}`);
@@ -116,7 +117,7 @@ test('missing files and failed writes preserve redo and clean temporary files', 
 
 test('invalid XML output never truncates an existing destination', t => {
   const dir = directory(t); const file = path.join(dir, 'keep.svg'); writeFileSync(file, 'keep existing data');
-  const e = new Editor(new FileDocumentStore()); const s = new CliSession(e);
+  const e = new Editor(new FileDocumentStore(new SvgCodec(DefaultShapes.create()))); const s = new CliSession(e);
   s.run('init'); s.run('create text t 1 2 "ok"'); s.run('set t text "\u0000"');
   assert.match(s.run(`save "${file}"`), /^error: invalid XML character/);
   assert.equal(readFileSync(file, 'utf8'), 'keep existing data');
