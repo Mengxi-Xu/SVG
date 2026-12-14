@@ -13,8 +13,11 @@ import {DefaultCommands} from '../dist/host/DefaultCommands.js';
 import {DefaultShapes} from '../dist/host/DefaultShapes.js';
 import {PluginLoader} from '../dist/host/PluginLoader.js';
 import {StatsCommand} from '../dist/plugins/stats/StatsCommand.js';
+import {ModifiedStar} from '../dist/plugins/tree-star/ModifiedStar.js';
+import {BoxAttributes} from '../dist/plugins/shape-box/BoxAttributes.js';
+import {AttributeRuntime} from '../dist/application/AttributeRuntime.js';
 const project=fileURLToPath(new URL('../',import.meta.url));
-function setup(){const editor=new Editor();const shapes=DefaultShapes.create();const commands=DefaultCommands.create(editor,[],shapes);const errors=[];return {editor,shapes,commands,errors,loader:new PluginLoader(editor,commands,shapes,s=>errors.push(s)),session:new CliSession(editor,commands)};}
+function setup(){const editor=new Editor();const shapes=DefaultShapes.create();const attributes=new AttributeRuntime();const commands=DefaultCommands.create(editor,[],shapes,attributes);const errors=[];return {editor,shapes,commands,attributes,errors,loader:new PluginLoader(editor,commands,shapes,s=>errors.push(s),attributes),session:new CliSession(editor,commands)};}
 function temporary(t){const path=mkdtempSync(join(tmpdir(),'svg-dir-loader-'));t.after(()=>rmSync(path,{recursive:true,force:true}));return path;}
 function fixture(root,name,source,contributes={}){const dir=join(root,name);mkdirSync(dir);writeFileSync(join(dir,'package.json'),JSON.stringify({name,type:'module',main:'index.js',contributes}));writeFileSync(join(dir,'index.js'),source);return './'+name;}
 function config(root,plugins){const file=join(root,'plugins.json');writeFileSync(file,JSON.stringify({plugins}));return file;}
@@ -80,4 +83,19 @@ test('cross-category shape registration is rolled back together with commands',a
   const s=setup();const provider={...s.shapes.entries()[0],type:'extra',syntax:'create extra',readPriority:1,matches:()=>false,create:()=>{},restore:()=>{}};
   await s.loader.activate({activate:ctx=>{ctx.registerShape(provider);ctx.registerCommand(new StatsCommand());throw Error('stop');}},{name:'both'});
   assert.equal(s.shapes.entries().some(p=>p.type==='extra'),false);assert.equal(s.session.run('stats'),'error: unknown command: stats');
+});
+
+test('decorator and attribute registrations roll back together with shapes and commands',async()=>{
+  const s=setup();
+  const provider={...s.shapes.entries()[0],type:'extra',syntax:'create extra',readPriority:1,matches:()=>false,create:()=>{},restore:()=>{}};
+  await s.loader.activate({activate:ctx=>{ctx.registerShape(provider);ctx.registerCommand(new StatsCommand());
+    ctx.registerDecorator(new ModifiedStar());ctx.registerAttributeHandler(new BoxAttributes());throw Error('stop');}},
+  {name:'four',contributes:{shapes:['extra'],commands:['stats'],decorators:['modified-star'],attributes:['box-attributes']}});
+  assert.match(s.errors.at(-1),/^error: plugin failed to activate: four \(stop\)/);
+  assert.equal(s.shapes.entries().some(p=>p.type==='extra'),false);
+  assert.equal(s.session.run('stats'),'error: unknown command: stats');
+  assert.equal(s.editor.treeDecorators.length,0);
+  assert.equal(s.attributes.entries().length,0);
+  assert.equal(s.session.run('init 10 10'),'canvas 10x10 created');
+  assert.equal(s.session.run('tree'),'svg (10x10)');
 });

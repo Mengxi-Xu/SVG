@@ -17,11 +17,19 @@ import {SvgCodec} from '../dist/infrastructure/SvgCodec.js';
 import {Rect} from '../dist/model/Rect.js';
 import {Text} from '../dist/model/Text.js';
 import {EditCommand} from '../dist/application/EditCommand.js';
+import {AttributeRuntime} from '../dist/application/AttributeRuntime.js';
 const project=fileURLToPath(new URL('../',import.meta.url));
-async function setup(){const shapes=DefaultShapes.create();const codec=new SvgCodec(shapes);let source='';const editor=new Editor({read:()=>codec.decode(source),write:()=>{}});const commands=DefaultCommands.create(editor,[],shapes);const errors=[];const loader=new PluginLoader(editor,commands,shapes,m=>errors.push(m));await loader.activate(plugin,{name:'box',contributes:{shapes:['box']}});assert.deepEqual(errors,[]);const session=new CliSession(editor,commands);session.run('init');return {session,editor,codec,shapes,source:s=>{source=s;}};}
+async function setup(){
+ const shapes=DefaultShapes.create();const codec=new SvgCodec(shapes);let source='';
+ const editor=new Editor({read:()=>codec.decode(source),write:()=>{}});
+ const attributes=new AttributeRuntime();const commands=DefaultCommands.create(editor,[],shapes,attributes);const errors=[];
+ const loader=new PluginLoader(editor,commands,shapes,m=>errors.push(m),attributes);
+ await loader.activate(plugin,{name:'box',contributes:{shapes:['box'],attributes:['box-attributes'],decorators:['box-type-label']}});
+ assert.deepEqual(errors,[]);const session=new CliSession(editor,commands);session.run('init');
+ return {session,editor,codec,shapes,attributes,source:s=>{source=s;}};}
 
 test('box provider is independently activatable and creates exact template',()=>{
- let provider;plugin.activate({registerShape:p=>{provider=p;}});assert.ok(provider instanceof BoxProvider);
+ let provider;plugin.activate({registerShape:p=>{provider=p;},registerAttributeHandler(){},registerDecorator(){}});assert.ok(provider instanceof BoxProvider);
  const box=provider.create('n',['120','100','160','60','开始']);assert.ok(box instanceof Box);
  assert.equal(box.type,'g');assert.equal(box.label,'box#n');assert.equal(box.attributes()['data-kind'],'box');
  assert.deepEqual(box.children().map(s=>s.id),['n-rect','n-label']);

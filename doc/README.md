@@ -153,3 +153,197 @@ CLI 和读写测试覆盖全部命令分发、带空格参数、错误后继续�
 [第三部分：dir 与双装配基础](phase2-dir-step3.md)，包括适配器角色、配置约定、注册回滚和验收边界。
 
 [box 图形层与协作接口](phase2-box.md)：创建、读回、不变量、双装配及属性与标签的交接约定。
+
+### 四扩展点集成：属性语义与树标签
+
+[扩展点清单（第四部分）](extension-points.md)：接口名、内核调用点（文件 + 函数）、现有实现、禁用行为、契约错误，本文件第 1 节与 ADR 部分由该文承接。
+
+[box 属性与树标签](phase2-attributes-step5.md)：属性语义、`(box)` 标签、`modified-star`、双装配演示与验收证据。
+
+## 扩展点清单（摘要）
+
+详见 [extension-points.md](extension-points.md)。四项扩展点的接口、注册端口、运行时持有者与现有实现：
+
+| 扩展点 | 接口 | 注册端口 | 持有者 | 现有实现 |
+| --- | --- | --- | --- | --- |
+| `TreeDecorator` | `application/TreeDecorator.ts` | `DecoratorPluginContext` | `Editor.decorators` | `modified-star`、`box-type-label` |
+| `AttributeHandler` | `application/AttributeHandler.ts` | `AttributePluginContext` | `AttributeRuntime` | `box-attributes` |
+| `ShapeProvider` | `model/ShapeProvider.ts` | `ShapePluginContext` | `ShapeFactory` | 六种内置图形、`box` |
+| `Command` | `cli/Command.ts` | `CommandPluginContext` | `CommandRegistry` | 17 条基础命令、`stats`、`dir` |
+
+内核按接口调用，不按名字枚举：`DocumentView.mergeLabels()` 遍历装饰器、`AttributeRuntime.resolve()`
+遍历处理器、`ShapeFactory` 与 `CommandRegistry` 只持有注册表。插件只依赖公开抽象与窄注册端口，
+`tests/architecture.test.mjs` 校验「一类一文件」「模块依赖方向」「cli 之外不 import 插件」。
+
+## 两种装配方式
+
+同一套扩展点接口与同一条注册路径（`PluginLoader.activate`），差别只在最外层由谁实例化插件。
+
+```bash
+npm run cli -- --star --box --stats --dir                  # 方式 A：组合根 src/cli/Main.ts
+npm run cli -- --config plugins.all.config.json            # 方式 B：配置文件
+```
+
+方式 A 的类型检查完整、调试直接，代价是新增插件必须改 `src/cli/Main.ts` 这一处并重新构建。
+方式 B 只改仓库根的 JSON，既有运行源码一行不动。两种入口不能混用（`--config` 与
+`--star/--box/--stats/--dir` 同时出现会报 usage）。
+
+### 配置文件格式
+
+```json
+{
+  "plugins": [
+    { "module": "./dist/plugins/tree-star" },
+    { "module": "./dist/plugins/shape-box" },
+    { "module": "@svgframe/plugin-shape-diamond", "options": { "fill": "#f5a623" } },
+    { "module": "@svgframe/plugin-export-png", "enabled": false }
+  ]
+}
+```
+
+- `module`：相对路径以**配置文件所在目录**为基准；包名按 Node 的 `createRequire().resolve` 规则解析。
+- `enabled: false`：完全跳过，不解析、不求值。
+- `options`：原样作为 `activate(context, options)` 的第二个参数。
+- 按数组顺序加载；单个插件失败只影响它自己。
+- 语法/结构不合法（非法 JSON、`plugins` 不是数组、缺少 `module`）→ `error: invalid plugin config`，
+  以默认内置能力启动。
+- 插件清单来自插件目录向上找到的 `package.json` 的 `contributes`，四类名称列表缺省为空。
+
+```json
+{ "name": "@svgframe/plugin-shape-box",
+  "contributes": { "shapes": ["box"], "attributes": ["box-attributes"], "decorators": ["box-type-label"] } }
+```
+
+### 加载失败与回滚
+
+`PluginLoader.activate` 是 staged 的：注册先写入暂存区，manifest 比对与全部校验通过才提交，
+任何一步失败都丢弃该插件的全部暂存注册，已成功插件保留，后续插件继续加载，主程序不退出。
+
+| 失败 | 输出 |
+| --- | --- |
+| 模块找不到 | `error: plugin not found: <module>` |
+| 没有默认导出 | `error: plugin has no default export: <module>` |
+| 声明与实际注册不一致 | `error: plugin manifest mismatch: <name> (declared: …, registered: …)` |
+| `activate` 抛错 | `error: plugin failed to activate: <name> (<reason>)` |
+| 同类重名 | `error: duplicate registration: <category>/<name>` |
+
+加载器不硬编码任何插件名或导入：它只认 `module` 字符串。接入新插件不需要修改加载器。
+
+## 重构前后的模块依赖
+
+Phase 1（`final`）——命令名与图形类型名各有一处集中分派：
+
+```plantuml
+@startuml
+package "cli" as cli
+package "commands" as commands
+package "application" as app
+package "model" as model
+package "infrastructure" as infra
+cli --> commands
+cli --> app
+cli --> model
+cli --> infra : 入口组装
+commands --> app
+commands --> model
+app --> model
+infra --> app
+infra --> model
+note right of commands : CommandRegistry 内置全部命令名
+note right of model : ShapeFactory 内置六种类型名
+@enduml
+```
+
+Phase 2（`p2`）——分派表被注册表取代，插件只依赖接口；`host` 是装配处，不属于内核：
+
+```plantuml
+@startuml
+package "cli" as cli
+package "application (Editor / DocumentView / AttributeRuntime)" as app
+package "commands" as commands
+package "model" as model
+package "infrastructure" as infra
+package "host (PluginLoader / Defaults)" as host
+package "plugins (builtin-* / stats / dir / shape-box / tree-star)" as plugins
+cli --> commands
+cli --> app
+cli --> model
+cli --> infra
+cli --> host : 组合根装配
+commands --> app
+commands --> model
+app --> model
+infra --> app
+infra --> model
+host --> app
+host --> commands
+host --> model
+plugins --> app : 扩展点接口
+plugins --> model : 领域抽象
+@enduml
+```
+
+内核与既有插件里不再出现任何具体插件名；`--star`/`--box`/`--stats`/`--dir` 只是组合根把
+实例交给加载器的开关，配置装配则把同样的字符串交给同一个加载器。
+
+## ADR
+
+### ADR-1 属性扩展点契约
+
+- **上下文**：`box` 的 `fill` 要落到内部矩形、`label` 是新属性；内核不能为此扩张白名单或加类型分支。
+- **决定**：`AttributeHandler` 分两段——`handles(target, attr)` 是纯谓词，`apply(...)` 才写文档；
+  处理器只拿到 `AttributeTarget` 这个冻结视图（`attributes` 副本 + `attributesOf(id)` + `apply(attr, value, id?)`），
+  图形对象与文档不外泄。解析按 `order` 升序、同序按 `name` 取第一个命中者；同 `order` 且
+  `scope` 相交的注册直接拒绝。没有处理器命中才回退 `Shape.set`（Phase 1 白名单）。
+- **后果**：一次 `set` 是一个 undo 单元，因为处理器只写 `EditCommand` 的草稿；处理器抛错时草稿丢弃，
+  不退回默认处理，避免「半改 + 再按默认规则改一次」的双重写入。新增属性语义不必改内核。
+
+### ADR-2 读回降级
+
+- **上下文**：`box` 是复合图形，SVG 里只是带 `data-kind="box"` 的 `g`。
+- **决定**：装了插件时，带标记的 `g` 必须有直接子节点 `rect#<id>-rect` 与 `text#<id>-label`，
+  缺失或类型错误则**拒绝整个读入**（不生成不完整对象，原文档与历史不变）；重复 id 由编解码器先行拒绝。
+  未装插件时沿用内置 `g` provider，降级为普通分组，保留子节点与样式、不保留领域语义。
+- **后果**：文件在两种环境下的解释不同，但都不会丢数据；`(box)` 标签由文档里的 `data-kind` 推导，
+  而不是猜实例类型，所以降级读入再装插件也不会凭空出现标签。
+
+### ADR-3 dirty 语义与祖先传播
+
+- **上下文**：`modified-star` 的 `*` 既可以按「发生过编辑」也可以按「与上次保存内容不一致」。
+- **决定**：按**内容与上次保存不一致**。`Editor` 在 `init/read/save/resize` 成功后调用
+  `decorator.reset(overview)` 把当前签名表设为基线；`ModifiedStar` 比较每行
+  `signature([attributes, text])`，变更行、其祖先与根行都标 `*`（祖先只负责「子树里有变化」，
+  不重复标自己改了什么）。`undo` 回到保存点时 `*` 消失；`redo` 重新出现。
+- **后果**：`*` 表示「磁盘上的文件与屏幕不同」，与编辑器里常见的 dirty 语义一致；装饰器只在保存
+  边界重设基线，`undo/redo` 不做 rebase，因此实现是纯比较、不写历史。
+
+### ADR-4 配置清单校验时机
+
+- **上下文**：`contributes` 可能写错，插件也可能在 `activate` 中途抛错。
+- **决定**：比较发生在 `activate` **返回之后、提交之前**，与注册一起放在同一次 staged 事务里。
+  这时能用真实的注册结果和声明集合比对，失败即整插件回滚，不需要第二遍加载。
+- **后果**：清单不一致被当作插件级错误（`plugin manifest mismatch`），不影响其它插件，
+  也不会留下半个插件。清单只声明类别与名称，不声明顺序，因此插件内部新增/删除私有辅助类不需要改清单。
+
+## `dir` 的目录访问接口与适配器模式
+
+| 角色 | 代码 | 职责 |
+| --- | --- | --- |
+| Client | `plugins/dir/DirCommand.ts` | 校验无参数、排序并格式化输出 |
+| Target | `plugins/dir/DirectoryAccess.ts` | `currentPath()` 与 `list()`，不出现 Node 文件系统类型 |
+| Adapter | `plugins/dir/NodeDirectory.ts` | 把 Node `Dirent` 转成 `{name, directory, link}` 记录 |
+| Adaptee | `node:fs.readdirSync`、`process.cwd()` | 真实的进程目录与直接子项 |
+
+`DirCommand` 只依赖 `DirectoryAccess`，因此测试可以用替身覆盖混合目录、空目录、隐藏项、读取失败
+和排序稳定性；另有一条测试用真实临时目录与 `NodeDirectory` 组合运行。`dir` 不读 SVG、不调用
+`Editor`，未 `init` 也可用，执行成功或失败都不改文档、dirty 状态与 undo/redo 历史，也不改变进程当前目录。
+
+## 指标
+
+`docs/metrics/collect.mjs` 从 git 历史生成 `docs/metrics/metrics.md`（行数按内核/装配处/插件三类拆分，
+圈复杂度为「每函数 1 + 判定点」），数字由脚本产出而非手填：
+
+```bash
+node docs/metrics/collect.mjs final HEAD        # 写 docs/metrics/metrics.md
+node docs/metrics/collect.mjs final HEAD --stdout
+```
