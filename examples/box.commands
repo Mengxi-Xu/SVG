@@ -1,0 +1,10 @@
+init 800 600
+create box n1 120 100 160 60 "开始"
+create box n2 520 100 160 60 "处理数据"
+group flowchart n1 n2
+create line arrow1 280 130 520 130 in flowchart
+move n2 0 100
+undo
+stats
+tree
+save flowchart-box.svg

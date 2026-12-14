@@ -1,3 +1,4 @@
+import boxPlugin from '../plugins/shape-box/BoxPlugin.js';
 import { DefaultShapes } from '../host/DefaultShapes.js';
 import { SvgCodec } from '../infrastructure/SvgCodec.js';
 import { DefaultCommands } from '../host/DefaultCommands.js';
@@ -13,15 +14,16 @@ import { CliSession } from './CliSession.js';
 export class Main {
   static async run(): Promise<void> {
     const args = process.argv.slice(2);
-    let stats=false, dir=false, config:string|undefined;
+    let box=false, stats=false, dir=false, config:string|undefined;
     while(args[0]?.startsWith('--')) {
       const option=args.shift();
-      if(option==='--stats')stats=true;
+      if(option==='--box')box=true;
+      else if(option==='--stats')stats=true;
       else if(option==='--dir')dir=true;
       else if(option==='--config' && args[0])config=args.shift();
       else throw new Error('invalid CLI option');
     }
-    if(args.length>1 || (config && (stats||dir))) throw new Error('usage: [--stats] [--dir] | --config <file> [commands.txt]');
+    if(args.length>1 || (config && (box||stats||dir))) throw new Error('usage: [--box] [--stats] [--dir] | --config <file> [commands.txt]');
     const file=args[0];
     const input = file ? createReadStream(file, { encoding: 'utf8' }) : process.stdin;
     const interactive = !file && Boolean(process.stdin.isTTY && process.stdout.isTTY);
@@ -32,6 +34,7 @@ export class Main {
     const loader=new PluginLoader(editor,registry,factory,message=>console.log(message));
     if(config) await loader.config(config);
     else {
+      if(box) await loader.activate(boxPlugin,{name:'@svgframe/plugin-shape-box',contributes:{shapes:['box']}});
       if(stats) await loader.activate(statsPlugin,{name:'@svgframe/plugin-stats',contributes:{commands:['stats']}});
       if(dir) await loader.activate(dirPlugin,{name:'@svgframe/plugin-dir',contributes:{commands:['dir']}});
     }

@@ -1,0 +1,13 @@
+{
+  "plugins": [
+    {
+      "module": "./dist/plugins/shape-box"
+    },
+    {
+      "module": "./dist/plugins/stats"
+    },
+    {
+      "module": "./dist/plugins/dir"
+    }
+  ]
+}
