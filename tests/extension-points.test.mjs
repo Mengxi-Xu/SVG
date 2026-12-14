@@ -85,6 +85,15 @@ test('decorators are ordered, independent and default to no label at all',async(
   assert.equal(s.editor.snapshot().find('n').attributes()['data-kind'],'box');
   assert.match(s.session.run('tree'),/└── g#n \(box\)/);
   assert.equal(s.session.run('tree'),s.session.run('tree'),'decorators must be pure');
+  // Concatenation order is declaration order: the type annotation (order 5) precedes the star (10).
+  await s.loader.activate(starPlugin,{name:'tree-star',contributes:{decorators:['modified-star']}});
+  s.session.run('save /dev/null');
+  s.editor.markSaved();
+  assert.deepEqual([...s.editor.treeDecorators].map(d=>d.name).sort(),['box-type-label','modified-star']);
+  s.session.run('set n fill red');
+  assert.match(s.session.run('tree'),/└── g#n \(box\) \*/);
+  s.session.run('undo');
+  assert.match(s.session.run('tree'),/└── g#n \(box\)$/m);
 });
 
 test('attribute handlers drive set for boxes and stay one undo unit per command',async()=>{
@@ -197,7 +206,7 @@ test('code assembly and the all-plugins config produce byte identical sessions',
   assert.equal(configured.status,0,String(configured.stderr));
   assert.deepEqual(code.stdout,configured.stdout);
   const out=String(code.stdout);
-  assert.match(out,/g#n2 \* \(box\)/);
+  assert.match(out,/g#n2 \(box\) \*/);
   assert.match(out,/rect#n2-rect x=240 y=100 w=160 h=60 fill=#f5a623/);
   assert.match(out,/text#n2-label \(260,135\) "处理数据"/);
 });

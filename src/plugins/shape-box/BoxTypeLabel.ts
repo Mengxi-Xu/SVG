@@ -8,7 +8,8 @@ import { TreeOverview } from '../../application/TreeOverview.js';
  */
 export class BoxTypeLabel implements TreeDecorator {
   readonly name = 'box-type-label';
-  readonly order = 20;
+  /** Type annotations read best directly after the name, so they precede the dirty star. */
+  readonly order = 5;
 
   decorate(overview: TreeOverview): ReadonlyMap<string, string> {
     const marks = new Map<string, string>();
