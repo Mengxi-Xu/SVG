@@ -16,6 +16,9 @@ export class Group extends Shape {
   }
 
   static parentOf(shape: Shape): Group | undefined { return Group.owners.get(shape); }
+  /** Containers may reject structural decomposition before any children are changed. */
+  assertCanUngroup(): void {}
+
   override children(): readonly Shape[] { return Object.freeze([...this.nodes]); }
 
   override descendants(): readonly Shape[] {

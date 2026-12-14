@@ -81,6 +81,7 @@ export class Canvas {
   ungroup(id: string): void {
     const group = this.find(id);
     if (!(group instanceof Group)) throw new Error(`not a container: ${id}`);
+    group.assertCanUngroup();
     const parent = Group.parentOf(group)!;
     if (parent === this.root) throw new Error(`cannot ungroup top-level container: ${id}`);
     const children = group.children();
