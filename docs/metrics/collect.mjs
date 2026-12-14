@@ -17,6 +17,79 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
+/** Responsibilities are documented by hand once; the numbers never are. */
+const duties = {
+  'src/application/AttributeTarget.ts': '属性处理器可见的冻结视图与唯一写入通道',
+    'src/model/Canvas.ts': '画布：查找、归属、顺序与分组解组',
+  'src/model/Shape.ts': '图元抽象：属性、样式、几何与多态显示',
+  'src/model/ShapeFactory.ts': '图形注册表：按类型名创建与读回',
+  'src/model/ShapeProvider.ts': '图形提供者接口',
+  'src/model/ShapePluginContext.ts': '图形扩展点的窄注册端口',
+  'src/model/Group.ts': '容器：子节点、解组钩子',
+  'src/application/Editor.ts': '会话编排、历史边界与保存基线',
+  'src/application/EditCommand.ts': '草稿事务与前后快照',
+  'src/application/History.ts': '撤销重做双栈与 I/O 屏障',
+  'src/application/DocumentView.ts': '结构树渲染、标签合并与 show 描述',
+  'src/application/TreeDecorator.ts': '树标签扩展点接口与行键',
+  'src/application/TreeOverview.ts': '装饰器可见的结构快照',
+  'src/application/TreeLine.ts': '结构快照的一行',
+  'src/application/AttributeHandler.ts': '属性语义扩展点接口',
+  'src/application/AttributeRuntime.ts': '处理器注册、解析、冲突校验与合并',
+  'src/application/DecoratorPluginContext.ts': '树标签扩展点的窄注册端口',
+  'src/application/AttributePluginContext.ts': '属性扩展点的窄注册端口',
+  'src/commands/SetCommand.ts': 'set 命令：处理器优先、默认规则兜底',
+  'src/cli/Main.ts': '组合根与两种装配方式的入口',
+  'src/cli/Command.ts': '命令扩展点接口',
+  'src/cli/CommandRegistry.ts': '命令注册表与 help',
+  'src/host/PluginLoader.ts': '加载器：解析、staged 校验、回滚',
+  'src/host/DefaultCommands.ts': '内置命令装配',
+  'src/host/DefaultShapes.ts': '内置图形装配',
+  'src/plugins/tree-star/ModifiedStar.ts': 'modified-star 树标签',
+  'src/plugins/tree-star/TreeStarPlugin.ts': 'tree-star 插件入口',
+  'src/plugins/shape-box/BoxPlugin.ts': 'box 插件入口（图形+属性+标签）',
+  'src/plugins/shape-box/BoxAttributes.ts': 'box 的 fill/label 语义',
+  'src/plugins/shape-box/BoxTypeLabel.ts': 'box 行的 (box) 标签',
+  'src/plugins/shape-box/BoxProvider.ts': 'box 创建与读回',
+  'src/plugins/stats/StatsCommand.ts': 'stats 命令插件',
+  'src/plugins/dir/DirCommand.ts': 'dir 命令插件（适配器 Client）',
+  'src/plugins/dir/DirectoryAccess.ts': '目录访问接口（Target）',
+  'src/plugins/dir/NodeDirectory.ts': 'Node 文件系统适配器',
+  'src/infrastructure/SvgCodec.ts': 'SVG 解码与编码（saxes）',
+  'src/infrastructure/FileDocumentStore.ts': 'DocumentStore 的文件系统实现',
+  'src/infrastructure/XmlElement.ts': 'XML 元素中间表示',
+  'src/model/GeometricShape.ts': '矩形/圆/椭圆共用几何校验与变换',
+  'src/model/Rect.ts': '矩形',
+  'src/model/Circle.ts': '圆',
+  'src/model/Ellipse.ts': '椭圆',
+  'src/model/Line.ts': '直线',
+  'src/model/Text.ts': '文本元素',
+  'src/model/Transform.ts': '不可变平移/等比缩放组合',
+  'src/model/Numbers.ts': '数值解析与校验',
+  'src/cli/CliSession.ts': '逐行执行与错误格式化',
+  'src/cli/Tokenizer.ts': '命令分词（引号、注释）',
+  'src/cli/Token.ts': '分词结果',
+  'src/cli/Arguments.ts': '参数个数校验与取值',
+  'src/cli/CommandPluginContext.ts': '命令扩展点的窄注册端口',
+  'src/commands/CreateCommand.ts': 'create',
+  'src/commands/DeleteCommand.ts': 'delete',
+  'src/commands/MoveCommand.ts': 'move',
+  'src/commands/ScaleCommand.ts': 'scale',
+  'src/commands/GroupCommand.ts': 'group',
+  'src/commands/UngroupCommand.ts': 'ungroup',
+  'src/commands/AddToCommand.ts': 'addto',
+  'src/commands/FrontCommand.ts': 'front',
+  'src/commands/BackCommand.ts': 'back',
+  'src/application/DocumentStore.ts': '读写抽象（依赖倒置）',
+  'src/plugins/builtin-commands/BuiltinCommands.ts': '17 条基础命令的注册',
+  'src/plugins/builtin-commands/BuiltinCommand.ts': '命令接口适配器',
+  'src/plugins/builtin-shapes/BuiltinShapes.ts': '六种内置图形注册',
+  'src/plugins/builtin-shapes/BuiltinShapeProvider.ts': '内置图形创建与读回',
+  'src/plugins/shape-box/Box.ts': '复合容器不变量与框体/标题公开方法',
+  'src/plugins/stats/StatsPlugin.ts': 'stats 插件入口',
+  'src/plugins/dir/DirPlugin.ts': 'dir 插件入口',
+};
+
+
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
 
@@ -157,7 +230,7 @@ function markdown(fromRef, toRef, from, to) {
   const perFile = to.filter(row => row.category !== 'other')
     .sort((x, y) => (x.category === y.category ? (y.lines - x.lines || x.file.localeCompare(y.file))
       : x.category.localeCompare(y.category)))
-    .map(row => `| \`${row.file}\` | ${row.category} | ${row.lines} | ${row.complexity} | ${row.functions} | ${row.worst} |`);
+    .map(row => `| \`${row.file}\` | ${row.category} | ${duties[row.file] ?? '—'} | ${row.lines} | ${row.complexity} | ${row.functions} | ${row.worst} |`);
   const before = new Map(from.map(row => [row.file, row]));
   const changed = to.filter(row => {
     const old = before.get(row.file);
@@ -181,8 +254,8 @@ ${table('插件 plugins', 'plugins')}
 
 ## ${toRef} 文件清单与职责
 
-| 文件 | 类别 | 行 | 复杂度 | 函数 | 最复杂函数 |
-| --- | --- | --- | --- | --- | --- |
+| 文件 | 类别 | 职责 | 行 | 复杂度 | 函数 | 最复杂函数 |
+| --- | --- | --- | --- | --- | --- | --- |
 ${perFile.join('\n')}
 
 ## 相对 ${fromRef} 的逐文件增量
