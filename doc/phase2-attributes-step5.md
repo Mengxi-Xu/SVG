@@ -78,3 +78,5 @@ rect: 2  text: 2  line: 1  (total 5, containers 3)
 
 - VSCode 扩展（`todo.md` 第一部分）未开始；本文与指标只覆盖 CLI。
 - `box` 的 `scale` 后标题不自动居中（沿用图形层决定），本次未改。
+- 方式 B 中 `contributes` 的校验时机是 `activate` 返回后、提交前（ADR-4）；插件内部新增私有辅助类
+  但未新增注册名时不需要改清单。

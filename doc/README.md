@@ -344,6 +344,11 @@ plugins --> model : 领域抽象
 圈复杂度为「每函数 1 + 判定点」），数字由脚本产出而非手填：
 
 ```bash
-node docs/metrics/collect.mjs final HEAD        # 写 docs/metrics/metrics.md
-node docs/metrics/collect.mjs final HEAD --stdout
+node docs/metrics/collect.mjs final 2b821cf        # 写 docs/metrics/metrics.md
+node docs/metrics/collect.mjs final 2b821cf --stdout
 ```
+
+当前结果（`final → 2b821cf`）：内核 35→47 文件、1084→1182 行、复杂度 419→474；
+装配处 1→4 文件、29→186 行；插件 0→17 文件、0→411 行；合计 1113→1779 行、复杂度 432→755。
+内核行数增加主要来自两个扩展点接口与 `AttributeRuntime`/`DocumentView` 的实现，
+而不是按名字枚举；逐文件增量见 `docs/metrics/metrics.md`。
