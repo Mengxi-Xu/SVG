@@ -7,7 +7,7 @@
 ## 运行
 
 ```bash
-npm ci && npm test                       # 严格编译 + 116 项测试
+npm ci && npm test                       # 严格编译 + 117 项测试
 npm run cli -- --star --box --stats --dir                       # 方式 A：组合根装配
 npm run cli -- --config plugins.all.config.json                 # 方式 B：配置装配
 npm run cli -- --star --box < examples/box-attributes.commands  # 演示会话
@@ -35,8 +35,8 @@ npm run cli                                     # 不装任何可选插件：Pha
 ```text
 svg (800x600) *
 └── g#flowchart *
-    ├── g#n1 * (box)
-    │   ├── rect#n1-rect x=120 y=100 w=160 h=60 fill=#4a90d9
+    ├── g#n1 (box) *
+    │   ├── rect#n1-rect x=120 y=100 w=160 h=60 fill=#4a90d9 *
     │   └── text#n1-label (140,135) "开始处理" *
     └── line#arrow1 (280,130) -> (520,130) *
 ```
@@ -44,7 +44,8 @@ svg (800x600) *
 - `(box)` 由 `data-kind="box"` 推导，标签实例无状态；未装 `shape-box` 时不会出现。
 - `modified-star` 的基线是「上次 `init/read/save/resize` 时的内容签名」，状态存放在实例字段；
   祖先容器行与根行只表示「子树里有未保存变化」。
-- 同一行的多个标签按 `order` 升序、同序按 `name` 升序，用一个空格连接。
+- 同一行的多个标签按 `order` 升序、同序按 `name` 升序，用一个空格连接。`box-type-label`
+  取 `order=5`、`modified-star` 取 `order=10`，所以类型标注紧跟名字、dirty 星在行尾：`g#n1 (box) *`。
 
 ## 验证证据
 

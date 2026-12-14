@@ -156,24 +156,52 @@ CLI 和读写测试覆盖全部命令分发、带空格参数、错误后继续�
 
 ### 四扩展点集成：属性语义与树标签
 
-[扩展点清单（第四部分）](extension-points.md)：接口名、内核调用点（文件 + 函数）、现有实现、禁用行为、契约错误，本文件第 1 节与 ADR 部分由该文承接。
+[扩展点清单](extension-points.md)已覆盖全部四项（`ShapeProvider`、`Command`、`TreeDecorator`、
+`AttributeHandler`）：接口名、内核调用点（文件 + 函数）、现有实现、禁用行为、契约错误，
+以及加载器四类失败与回滚、双装配一致性与基线比较。本文件「扩展点清单」一节是该文的一页式摘要。
+
+本文与 `docs/metrics/` 只覆盖第二部分的 CLI 重构；第一部分（VSCode 文件标记与大纲）的说明、
+截图与复用分析由该部分自己的交付文档承担，不混入这里的指标与依赖图。
 
 [box 属性与树标签](phase2-attributes-step5.md)：属性语义、`(box)` 标签、`modified-star`、双装配演示与验收证据。
 
-## 扩展点清单（摘要）
+### 测试与验收状态（Phase 2）
 
-详见 [extension-points.md](extension-points.md)。四项扩展点的接口、注册端口、运行时持有者与现有实现：
+`npm run build` 通过；`node --test` 共 **117 项全部通过**（Phase 1 基线 105 项 + 本阶段新增 12 项）。
+新增用例分布在 `tests/shape-providers.test.mjs`（图形注册、读回优先级与歧义、降级、失败原子性）、
+`tests/command-plugins.test.mjs`（命令独立装卸、`stats` 遍历与历史保护、CLI 开关、内核无具体命令依赖）、
+`tests/dir-loader.test.mjs`（替身与真实目录、配置装配、四类加载失败、重复注册与四类注册一起回滚）、
+`tests/extension-points.test.mjs`（无装饰器基线、`modified-star` 状态机、标签排序与实例隔离、
+属性处理器驱动的 `set`、结构性/未知属性诊断、抛错回滚、解析冲突、loader 两类新注册、
+禁用插件逐字节基线、双装配逐字节一致）。
 
-| 扩展点 | 接口 | 注册端口 | 持有者 | 现有实现 |
-| --- | --- | --- | --- | --- |
-| `TreeDecorator` | `application/TreeDecorator.ts` | `DecoratorPluginContext` | `Editor.decorators` | `modified-star`、`box-type-label` |
-| `AttributeHandler` | `application/AttributeHandler.ts` | `AttributePluginContext` | `AttributeRuntime` | `box-attributes` |
-| `ShapeProvider` | `model/ShapeProvider.ts` | `ShapePluginContext` | `ShapeFactory` | 六种内置图形、`box` |
-| `Command` | `cli/Command.ts` | `CommandPluginContext` | `CommandRegistry` | 17 条基础命令、`stats`、`dir` |
+Phase 2 的四项扩展点各有「禁用后行为不变」的守护：`doc/transcript/command-step1-baseline.txt`
+在无插件、`--config` 空配置两种情况下都必须与 `command-step1-baseline.expected.txt` 逐字节相同。
+
+## 扩展点清单
+
+本文件给出一页式清单，逐项细节（内核调用点的文件 + 函数、禁用行为、契约错误、验收证据）见
+[extension-points.md](extension-points.md)。四项扩展点的接口、注册端口、运行时持有者与现有实现：
+
+| 扩展点 | 接口 | 注册端口 | 持有者 | 现有实现 | 声明清单 |
+| --- | --- | --- | --- | --- | --- |
+| `ShapeProvider` | `model/ShapeProvider.ts` | `ShapePluginContext` | `ShapeFactory` | 六种内置图形、`box` | `contributes.shapes` |
+| `Command` | `cli/Command.ts` | `CommandPluginContext` | `CommandRegistry` | 19 条基础命令、`stats`、`dir` | `contributes.commands` |
+| `TreeDecorator` | `application/TreeDecorator.ts` | `DecoratorPluginContext` | `Editor.decorators` | `modified-star`、`box-type-label` | `contributes.decorators` |
+| `AttributeHandler` | `application/AttributeHandler.ts` | `AttributePluginContext` | `AttributeRuntime` | `box-attributes` | `contributes.attributes` |
 
 内核按接口调用，不按名字枚举：`DocumentView.mergeLabels()` 遍历装饰器、`AttributeRuntime.resolve()`
 遍历处理器、`ShapeFactory` 与 `CommandRegistry` 只持有注册表。插件只依赖公开抽象与窄注册端口，
 `tests/architecture.test.mjs` 校验「一类一文件」「模块依赖方向」「cli 之外不 import 插件」。
+
+各扩展点的一句话职责与唯一扩展方式：
+
+| 扩展点 | 一句话职责 | 新增一项要做什么 | 内核改动 |
+| --- | --- | --- | --- |
+| `ShapeProvider` | 标签 ↔ 图形对象的双向映射 | 实现 `create`/`restore`/`matches` 并 `registerShape` | 0 |
+| `Command` | 一条命令的名字、参数、`help` 与执行 | 实现 `execute` 并 `registerCommand` | 0 |
+| `TreeDecorator` | 结构树某一行行尾的后缀 | 实现 `decorate`/`reset` 并 `registerDecorator` | 0 |
+| `AttributeHandler` | 某属性在某类图形上的领域语义 | 实现 `handles`/`apply`/`describe` 并 `registerAttributeHandler` | 0 |
 
 ## 两种装配方式
 
@@ -314,8 +342,12 @@ plugins --> model : 领域抽象
   `decorator.reset(overview)` 把当前签名表设为基线；`ModifiedStar` 比较每行
   `signature([attributes, text])`，变更行、其祖先与根行都标 `*`（祖先只负责「子树里有变化」，
   不重复标自己改了什么）。`undo` 回到保存点时 `*` 消失；`redo` 重新出现。
+- **拼接顺序**：标签按 `order` 升序、同序按 `name` 升序、单个空格连接。`box-type-label` 取 5、
+  `modified-star` 取 10，因此同一行是 `g#n1 (box) *`——类型标注紧跟名字，dirty 标记在行尾。
 - **后果**：`*` 表示「磁盘上的文件与屏幕不同」，与编辑器里常见的 dirty 语义一致；装饰器只在保存
   边界重设基线，`undo/redo` 不做 rebase，因此实现是纯比较、不写历史。
+  注意保存本身是 I/O 屏障（`undo not allowed after io command`），所以「`undo` 回到保存点」
+  实际发生在 `init`/`read` 之后的编辑回退上，测试覆盖的正是这条路径。
 
 ### ADR-4 配置清单校验时机
 
@@ -325,30 +357,58 @@ plugins --> model : 领域抽象
 - **后果**：清单不一致被当作插件级错误（`plugin manifest mismatch`），不影响其它插件，
   也不会留下半个插件。清单只声明类别与名称，不声明顺序，因此插件内部新增/删除私有辅助类不需要改清单。
 
+### ADR-5 读回选择读优先级而非注册顺序
+
+- **上下文**：`box` 序列化后就是带 `data-kind="box"` 的 `<g>`，与内置 `g` provider 的 `matches` 天然重叠。
+- **决定**：`ShapeProvider` 增加显式 `readPriority`，`ShapeFactory.restore()` 按降序取第一个；
+  最高分并列直接 `error: ambiguous shape providers: <tag>`，不静默取第一个。内置图形统一为 0，
+  `box` 为 10。
+- **后果**：读回结果与插件装载顺序无关，只与「谁更专门」有关；新增一个比 `box` 更专门的 provider
+  只需给更大优先级。代价是每个 provider 多一个字段，且并列时是显式失败而非兜底——这是刻意的：
+  静默选择会让「装卸插件改变文件解释」变成难以复现的问题。
+
+### ADR-6 命令的文档依赖与撤销边界分开声明
+
+- **上下文**：`stats` 需要文档但只读，`dir` 既不读文档也不修改它；Phase 1 的写命令都要入 undo 栈。
+- **决定**：`Command.requiresDocument` 只表示「执行前必须存在文档」（为真时注册表先
+  `editor.snapshot()`，由此产生 `error: no document. use 'init' or 'read' first`），
+  是否入栈由实现自己决定——写命令走 `Editor.execute(...)`，只读命令用 `editor.snapshot()`。
+- **后果**：`stats`/`dir` 的参数错误、读取失败都不留下 undo 条目，也不会被 Phase 1 的
+  「文档类命令撤销限制」牵连；`dir` 因此能在未 `init` 时使用。风险是「只读命令误用了
+  `execute`」不会被框架阻止，由测试守卫（`tests/command-plugins.test.mjs` 检查 `stats` 前后
+  `redo` 分支不变）。
+
 ## `dir` 的目录访问接口与适配器模式
 
 | 角色 | 代码 | 职责 |
 | --- | --- | --- |
 | Client | `plugins/dir/DirCommand.ts` | 校验无参数、排序并格式化输出 |
 | Target | `plugins/dir/DirectoryAccess.ts` | `currentPath()` 与 `list()`，不出现 Node 文件系统类型 |
-| Adapter | `plugins/dir/NodeDirectory.ts` | 把 Node `Dirent` 转成 `{name, directory, link}` 记录 |
+| Adapter | `plugins/dir/NodeDirectory.ts` | 把 Node `Dirent` 转成 `{name, directory}` 记录 |
 | Adaptee | `node:fs.readdirSync`、`process.cwd()` | 真实的进程目录与直接子项 |
 
 `DirCommand` 只依赖 `DirectoryAccess`，因此测试可以用替身覆盖混合目录、空目录、隐藏项、读取失败
-和排序稳定性；另有一条测试用真实临时目录与 `NodeDirectory` 组合运行。`dir` 不读 SVG、不调用
+和排序稳定性；另有一条测试用真实临时目录与 `NodeDirectory` 组合运行。排序在命令里做（目录组在前、
+组内按名字升序、`[DIR]`/`[FILE]` 后接两个空格），空目录输出 `(empty directory)`，
+读取异常统一转成 `error: cannot read directory: <path>`。
+
+**符号链接等特殊项**：`NodeDirectory` 用 `entry.isDirectory()` 判定，符号链接本身既不是目录也不是
+普通文件，因此按 `[FILE]` 显示、不跟随其目标；`entries` 顺序取自 `readdirSync`，由命令排序后输出，
+故同一目录内容下输出稳定。`dir` 不读 SVG、不调用
 `Editor`，未 `init` 也可用，执行成功或失败都不改文档、dirty 状态与 undo/redo 历史，也不改变进程当前目录。
 
 ## 指标
 
-`docs/metrics/collect.mjs` 从 git 历史生成 `docs/metrics/metrics.md`（行数按内核/装配处/插件三类拆分，
+`docs/metrics/` 覆盖 `todo.md` 第 7 节交付物第 4 项（指标按 CLI 范围计算，VSCode 扩展单独列出、
+不混入 CLI 重构增量；依赖包与构建产物排除）。`docs/metrics/collect.mjs` 从 git 历史生成 `docs/metrics/metrics.md`（行数按内核/装配处/插件三类拆分，
 圈复杂度为「每函数 1 + 判定点」），数字由脚本产出而非手填：
 
 ```bash
-node docs/metrics/collect.mjs final 2b821cf        # 写 docs/metrics/metrics.md
-node docs/metrics/collect.mjs final 2b821cf --stdout
+node docs/metrics/collect.mjs final HEAD        # 写 docs/metrics/metrics.md
+node docs/metrics/collect.mjs final HEAD --stdout
 ```
 
-当前结果（`final → 2b821cf`）：内核 35→47 文件、1084→1182 行、复杂度 419→474；
+当前结果（`final → HEAD`）：内核 35→47 文件、1084→1182 行、复杂度 419→474；
 装配处 1→4 文件、29→186 行；插件 0→17 文件、0→411 行；合计 1113→1779 行、复杂度 432→755。
 内核行数增加主要来自两个扩展点接口与 `AttributeRuntime`/`DocumentView` 的实现，
 而不是按名字枚举；逐文件增量见 `docs/metrics/metrics.md`。

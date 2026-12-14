@@ -1,16 +1,16 @@
-# CLI 指标（final → 2b821cf）
+# CLI 指标（final → HEAD）
 
-由 `node docs/metrics/collect.mjs final 2b821cf` 生成，禁止手填。统计范围仅 CLI（`src/`），
+由 `node docs/metrics/collect.mjs final HEAD` 生成，禁止手填。统计范围仅 CLI（`src/`），
 不含 VSCode 扩展、依赖包与构建产物。行数 = 非空且非注释行；复杂度 = 每个函数 1 + 判定点之和。
 
-| 类别 | 文件(final) | 文件(2b821cf) | 行(final) | 行(2b821cf) | Δ行 | 复杂度(final) | 复杂度(2b821cf) | Δ复杂度 |
+| 类别 | 文件(final) | 文件(HEAD) | 行(final) | 行(HEAD) | Δ行 | 复杂度(final) | 复杂度(HEAD) | Δ复杂度 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 内核 kernel | 35 | 47 | 1084 | 1182 | +98 | 419 | 474 | +55 |
 | 装配 assembly | 1 | 4 | 29 | 186 | +157 | 13 | 114 | +101 |
 | 插件 plugins | 0 | 17 | 0 | 411 | +411 | 0 | 167 | +167 |
 | **合计** | 36 | 68 | 1113 | 1779 | +666 | 432 | 755 | +323 |
 
-## 2b821cf 文件清单与职责
+## HEAD 文件清单与职责
 
 | 文件 | 类别 | 职责 | 行 | 复杂度 | 函数 | 最复杂函数 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -65,7 +65,7 @@
 | `src/cli/CommandPluginContext.ts` | kernel | 命令扩展点的窄注册端口 | 4 | 0 | 0 | 0 |
 | `src/model/ShapePluginContext.ts` | kernel | 图形扩展点的窄注册端口 | 4 | 0 | 0 | 0 |
 | `src/cli/Token.ts` | kernel | 分词结果 | 3 | 1 | 1 | 1 |
-| `src/plugins/builtin-commands/BuiltinCommands.ts` | plugins | 17 条基础命令的注册 | 82 | 37 | 21 | 9 |
+| `src/plugins/builtin-commands/BuiltinCommands.ts` | plugins | 19 条基础命令的注册 | 82 | 37 | 21 | 9 |
 | `src/plugins/builtin-shapes/BuiltinShapes.ts` | plugins | 六种内置图形注册 | 63 | 16 | 12 | 3 |
 | `src/plugins/tree-star/ModifiedStar.ts` | plugins | modified-star 树标签 | 40 | 18 | 6 | 12 |
 | `src/plugins/shape-box/Box.ts` | plugins | 复合容器不变量与框体/标题公开方法 | 35 | 19 | 12 | 4 |
@@ -85,7 +85,7 @@
 
 ## 相对 final 的逐文件增量
 
-| 文件 | 行(final) | 行(2b821cf) | Δ行 | 复杂度(final) | 复杂度(2b821cf) | Δ复杂度 |
+| 文件 | 行(final) | 行(HEAD) | Δ行 | 复杂度(final) | 复杂度(HEAD) | Δ复杂度 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `src/application/AttributeHandler.ts` | — | 9 | +9 | — | 0 | +0 |
 | `src/application/AttributePluginContext.ts` | — | 4 | +4 | — | 0 | +0 |

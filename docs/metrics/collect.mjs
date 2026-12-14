@@ -80,7 +80,7 @@ const duties = {
   'src/commands/FrontCommand.ts': 'front',
   'src/commands/BackCommand.ts': 'back',
   'src/application/DocumentStore.ts': '读写抽象（依赖倒置）',
-  'src/plugins/builtin-commands/BuiltinCommands.ts': '17 条基础命令的注册',
+  'src/plugins/builtin-commands/BuiltinCommands.ts': '19 条基础命令的注册',
   'src/plugins/builtin-commands/BuiltinCommand.ts': '命令接口适配器',
   'src/plugins/builtin-shapes/BuiltinShapes.ts': '六种内置图形注册',
   'src/plugins/builtin-shapes/BuiltinShapeProvider.ts': '内置图形创建与读回',
