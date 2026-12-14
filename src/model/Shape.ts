@@ -28,7 +28,8 @@ export abstract class Shape {
       .map(([key, value]) => `${key}=${value}`);
   }
 
-  describe(): string { return `${this.label}${this.styleSummary()}`; }
+  /** Tree/structural form: SVG element name plus id; `label` stays the message form. */
+  describe(): string { return `${this.type}#${this.id}${this.styleSummary()}`; }
 
   protected styleSummary(): string {
     return [...this.styles, ...this.presentation].map(([key, value]) => ` ${key}=${value}`).join('')

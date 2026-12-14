@@ -7,42 +7,73 @@ import { CommandRegistry } from '../cli/CommandRegistry.js';
 import { ShapeFactory } from '../model/ShapeFactory.js';
 import { ShapeProvider } from '../model/ShapeProvider.js';
 import { Editor } from '../application/Editor.js';
+import { AttributeHandler } from '../application/AttributeHandler.js';
+import { AttributeRuntime } from '../application/AttributeRuntime.js';
+import { TreeDecorator } from '../application/TreeDecorator.js';
 
 type Manifest = {name:string; contributes?: Record<string, string[]>};
-type Context = {registerCommand(command:Command):void; registerShape(provider:ShapeProvider):void};
+type Context = {registerCommand(command:Command):void; registerShape(provider:ShapeProvider):void;
+  registerDecorator(decorator:TreeDecorator):void; registerAttributeHandler(handler:AttributeHandler):void};
 type Plugin = {activate(context:Context, options?:unknown):void | Promise<void>};
+const CATEGORIES = ['shapes','commands','decorators','attributes'] as const;
 
 /** Host-only loader. Both code and config assembly use activate() and identical staged validation. */
 export class PluginLoader {
   constructor(private readonly editor:Editor, private readonly commands:CommandRegistry,
-    private readonly shapes:ShapeFactory, private readonly report:(message:string)=>void) {}
+    private readonly shapes:ShapeFactory, private readonly report:(message:string)=>void,
+    private readonly attributes:AttributeRuntime = new AttributeRuntime(report)) {}
 
   async activate(plugin:Plugin, manifest:Manifest, options?:unknown):Promise<void> {
-    const commands:Command[]=[]; const shapes:ShapeProvider[]=[]; let active=true;
+    const commands:Command[]=[]; const shapes:ShapeProvider[]=[]; const decorators:TreeDecorator[]=[];
+    const handlers:AttributeHandler[]=[]; let active=true;
     const pendingCommands=new CommandRegistry(this.editor); const pendingShapes=new ShapeFactory();
+    const pendingAttributes=new AttributeRuntime(this.report);
     for(const command of this.commands.entries()) pendingCommands.register(command);
     for(const shape of this.shapes.entries()) pendingShapes.register(shape);
+    for(const handler of this.attributes.entries()) pendingAttributes.register(handler);
     try {
       await plugin.activate(Object.freeze({
         registerCommand:(command:Command)=>{if(!active) throw new Error('registration closed'); pendingCommands.register(command); commands.push(command);},
         registerShape:(shape:ShapeProvider)=>{if(!active) throw new Error('registration closed'); pendingShapes.register(shape); shapes.push(shape);},
+        registerDecorator:(decorator:TreeDecorator)=>{
+          if(!active) throw new Error('registration closed');
+          PluginLoader.validateDecorator(decorator, this.editor.treeDecorators, decorators);
+          decorators.push(decorator);
+        },
+        registerAttributeHandler:(handler:AttributeHandler)=>{
+          if(!active) throw new Error('registration closed');
+          pendingAttributes.register(handler); handlers.push(handler);
+        },
       }), options);
       active=false;
-      const actual:Record<string,string[]>={commands:commands.map(c=>c.name),shapes:shapes.map(s=>s.type),decorators:[],attributes:[]};
+      const actual:Record<string,string[]>={commands:commands.map(c=>c.name),shapes:shapes.map(s=>s.type),
+        decorators:decorators.map(d=>d.name),attributes:handlers.map(h=>h.name)};
       const declared=manifest.contributes ?? {};
       const canonical=(value:Record<string,string[]>)=>JSON.stringify(Object.fromEntries(
-        ['shapes','commands','decorators','attributes'].map(key=>[key,[...new Set(value[key]??[])].sort()])));
+        CATEGORIES.map(key=>[key,[...new Set(value[key]??[])].sort()])));
       if(Object.keys(declared).some(key=>!(key in actual)) || Object.values(declared).some(v=>!Array.isArray(v)||v.some(n=>typeof n!=='string'))
         || canonical(declared)!==canonical(actual)) {
         this.report(`error: plugin manifest mismatch: ${manifest.name} (declared: ${canonical(declared)}, registered: ${canonical(actual)})`);return;
       }
       for(const command of commands) this.commands.register(command);
       for(const shape of shapes) this.shapes.register(shape);
+      for(const decorator of decorators) this.editor.addDecorator(decorator);
+      for(const handler of handlers) this.attributes.register(handler);
     } catch(error) {
       const message=error instanceof Error?error.message:String(error);
-      this.report(message.startsWith('duplicate registration:') ? 'error: '+message
+      this.report(message.startsWith('duplicate registration:') || message.startsWith('ambiguous attribute handlers:')
+        || message.startsWith('invalid decorator registration') ? 'error: '+message
         : `error: plugin failed to activate: ${manifest.name} (${message.replace(/[\r\n]+/g,' ')})`);
     } finally {active=false;}
+  }
+
+  private static validateDecorator(decorator:TreeDecorator, installed:readonly TreeDecorator[],
+    pending:readonly TreeDecorator[]):void {
+    if(!decorator || typeof decorator.name!=='string' || !/^[a-z][a-z0-9-]*$/.test(decorator.name)
+      || !Number.isFinite(decorator.order) || typeof decorator.decorate!=='function' || typeof decorator.reset!=='function')
+      throw new Error('invalid decorator registration');
+    if([...installed,...pending].some(other=>other.name===decorator.name))
+      throw new Error(`duplicate registration: decorators/${decorator.name}`);
   }
 
   async config(file:string):Promise<void> {

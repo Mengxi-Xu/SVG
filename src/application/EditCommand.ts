@@ -9,8 +9,8 @@ export abstract class EditCommand {
   execute(current: Canvas): Canvas {
     if (this.after) throw new Error('command already executed');
     const draft = current.clone();
+    // Draft first: a throwing apply() leaves the live document and the history untouched.
     const summary = this.apply(draft);
-    // Store independent snapshots only after the operation has succeeded.
     this.before = current.clone();
     this.after = draft.clone();
     this.result = summary;
